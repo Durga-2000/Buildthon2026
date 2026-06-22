@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataPilot AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: #1a1a2e;
+    color: white;
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .header span { font-size: 13px; color: #888; }
+
+  /* ── Mode toggle ── */
+  .mode-bar {
+    background: white;
+    border-bottom: 1px solid #e5e5e5;
+    padding: 12px 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mode-label { font-size: 13px; color: #666; }
+  .toggle-wrap {
+    display: flex;
+    background: #f0f0f0;
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .toggle-btn {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    background: transparent;
+    color: #666;
+    transition: all 0.15s;
+  }
+  .toggle-btn.active {
+    background: white;
+    color: #1a1a2e;
+    font-weight: 500;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  /* ── Main layout ── */
+  .main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* ── Input card ── */
+  .input-card {
+    background: white;
+    border-radius: 12px;
+    border: 1px solid #e5e5e5;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .input-card label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #666;
+    margin-bottom: 8px;
+  }
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  textarea {
+    flex: 1;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+    height: 80px;
+    outline: none;
+    transition: border 0.15s;
+    color: #1a1a1a;
+  }
+  textarea:focus { border-color: #4a6cf7; }
+  textarea.sql-mode { font-family: 'Courier New', monospace; font-size: 13px; }
+
+  .dataset-select {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    outline: none;
+    background: white;
+    color: #1a1a1a;
+    cursor: pointer;
+    min-width: 130px;
+  }
+
+  .ask-btn {
+    background: #1a1a2e;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0 24px;
+    height: 80px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .ask-btn:hover { background: #2d2d4e; }
+  .ask-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* ── Examples ── */
+  .examples {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .example-chip {
+    background: #f0f4ff;
+    color: #4a6cf7;
+    border: 1px solid #d0dbff;
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .example-chip:hover { background: #4a6cf7; color: white; border-color: #4a6cf7; }
+
+  /* ── Loading ── */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 40px;
+    color: #666;
+  }
+  .loading.show { display: block; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid #e5e5e5;
+    border-top-color: #4a6cf7;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Result card ── */
+  .result-card {
+    display: none;
+    background: white;
+    border-radius: 12px;
+    border: 1px solid #e5e5e5;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .result-card.show { display: block; }
+
+  .result-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .result-header h3 { font-size: 15px; font-weight: 500; }
+
+  .badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+  .badge-mock { background: #fff3cd; color: #856404; }
+  .badge-live { background: #d1edcc; color: #155724; }
+  .badge-warn { background: #ffe0e0; color: #c0392b; }
+
+  /* ── Summary box ── */
+  .summary-box {
+    padding: 16px 20px;
+    background: #f8f9ff;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #1a1a1a;
+  }
+  .summary-box strong { color: #4a6cf7; }
+
+  /* ── Chart ── */
+  .chart-wrap {
+    padding: 20px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  canvas { max-height: 280px; }
+
+  /* ── Table ── */
+  .table-wrap {
+    overflow-x: auto;
+    padding: 0 20px 20px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    background: #f8f8f8;
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 500;
+    color: #666;
+    border-bottom: 1px solid #e5e5e5;
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f5f5f5;
+    color: #1a1a1a;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafafa; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ── Analyst details ── */
+  .analyst-section {
+    border-top: 1px solid #f0f0f0;
+  }
+  .analyst-block {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .analyst-block:last-child { border-bottom: none; }
+  .analyst-block h4 {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+  .sql-block {
+    background: #1a1a2e;
+    color: #a8e6cf;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+  .table-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .table-chip {
+    background: #f0f4ff;
+    color: #4a6cf7;
+    border: 1px solid #d0dbff;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+  }
+  .dep-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .dep-item {
+    font-size: 12px;
+    color: #555;
+    background: #f8f8f8;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: 'Courier New', monospace;
+  }
+  .confidence-bar {
+    height: 6px;
+    background: #e5e5e5;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .confidence-fill {
+    height: 100%;
+    background: #4a6cf7;
+    border-radius: 3px;
+    transition: width 0.5s;
+  }
+  .intent-box {
+    background: #f8f8f8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #444;
+    font-style: italic;
+  }
+
+  /* ── Error ── */
+  .error-card {
+    display: none;
+    background: #fff5f5;
+    border: 1px solid #ffd0d0;
+    border-radius: 12px;
+    padding: 20px;
+    color: #c0392b;
+    font-size: 14px;
+  }
+  .error-card.show { display: block; }
+
+  /* ── Clarify card ── */
+  .clarify-card {
+    display: none;
+    background: #fffbf0;
+    border: 1px solid #ffe4a0;
+    border-radius: 12px;
+    padding: 20px;
+    color: #7d5a00;
+    font-size: 14px;
+  }
+  .clarify-card.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>DataPilot AI</h1>
+  <span>Olist · Northwind · AdventureWorks</span>
+</div>
+
+<!-- Mode toggle -->
+<div class="mode-bar">
+  <span class="mode-label">I am a:</span>
+  <div class="toggle-wrap">
+    <button class="toggle-btn active" id="btn-business" onclick="setMode('business')">
+      Business User
+    </button>
+    <button class="toggle-btn" id="btn-analyst" onclick="setMode('analyst')">
+      SQL Analyst
+    </button>
+  </div>
+  <span class="mode-label" id="mode-hint" style="color:#999; font-size:12px;">
+    Ask in plain English — get instant answers
+  </span>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Input card -->
+  <div class="input-card">
+    <label id="input-label">Ask your question in plain English</label>
+    <div class="input-row">
+      <textarea
+        id="user-input"
+        placeholder="e.g. Which product category had the highest revenue last quarter?"
+      ></textarea>
+      <select class="dataset-select" id="dataset-select">
+        <option value="">All datasets</option>
+        <option value="olist">Olist (Brazil e-commerce)</option>
+        <option value="northwind">Northwind (Trading co.)</option>
+        <option value="adventureworks">AdventureWorks (Bicycles)</option>
+      </select>
+      <button class="ask-btn" id="ask-btn" onclick="submitQuery()">
+        Ask
+      </button>
+    </div>
+
+    <!-- Example chips — business mode -->
+    <div class="examples" id="examples-business">
+      <span class="example-chip" onclick="fillExample(this)">Which product category had the highest revenue?</span>
+      <span class="example-chip" onclick="fillExample(this)">Show me top 5 customers by total order value</span>
+      <span class="example-chip" onclick="fillExample(this)">Which sales person exceeded their quota?</span>
+      <span class="example-chip" onclick="fillExample(this)">What is the average delivery delay by state?</span>
+      <span class="example-chip" onclick="fillExample(this)">Which vendor has the highest procurement spend?</span>
+    </div>
+
+    <!-- Example chips — analyst mode -->
+    <div class="examples" id="examples-analyst" style="display:none">
+      <span class="example-chip" onclick="fillExample(this)">SELECT category_name, SUM(unit_price * quantity * (1-discount)) as revenue FROM order_details JOIN products ON order_details.product_id = products.product_id JOIN categories ON products.category_id = categories.category_id GROUP BY category_name ORDER BY revenue DESC</span>
+      <span class="example-chip" onclick="fillExample(this)">SELECT first_name, last_name, sales_ytd, sales_quota FROM sales_person JOIN person ON sales_person.business_entity_id = person.business_entity_id WHERE sales_ytd > sales_quota</span>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div>Searching schemas and generating answer...</div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-card" id="error-card"></div>
+
+  <!-- Clarify -->
+  <div class="clarify-card" id="clarify-card"></div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div class="result-header">
+      <h3 id="result-title">Results</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="badge badge-mock" id="mock-badge" style="display:none">Mock data</span>
+        <span class="badge badge-live" id="live-badge" style="display:none">Live data</span>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-box" id="summary-box"></div>
+
+    <!-- Chart -->
+    <div class="chart-wrap" id="chart-wrap" style="display:none">
+      <canvas id="result-chart"></canvas>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap" id="table-wrap"></div>
+
+    <!-- Analyst details -->
+    <div class="analyst-section" id="analyst-section" style="display:none">
+
+      <!-- Intent extracted from SQL -->
+      <div class="analyst-block" id="intent-block" style="display:none">
+        <h4>Intent extracted from your SQL</h4>
+        <div class="intent-box" id="intent-box"></div>
+      </div>
+
+      <!-- Generated SQL -->
+      <div class="analyst-block" id="sql-block-wrap" style="display:none">
+        <h4>Generated SQL (RAG-corrected)</h4>
+        <div class="sql-block" id="sql-block"></div>
+      </div>
+
+      <!-- Tables used -->
+      <div class="analyst-block" id="tables-block" style="display:none">
+        <h4>Tables identified by RAG</h4>
+        <div class="table-chips" id="tables-chips"></div>
+      </div>
+
+      <!-- Confidence -->
+      <div class="analyst-block" id="confidence-block" style="display:none">
+        <h4>RAG confidence score</h4>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="confidence-bar" style="flex:1">
+            <div class="confidence-fill" id="confidence-fill"></div>
+          </div>
+          <span style="font-size:13px;font-weight:500;color:#4a6cf7" id="confidence-val"></span>
+        </div>
+      </div>
+
+      <!-- Dependencies -->
+      <div class="analyst-block" id="deps-block" style="display:none">
+        <h4>Dependencies detected</h4>
+        <div class="dep-list" id="deps-list"></div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let currentMode   = 'business';
+  let currentChart  = null;
+  const API         = 'http://127.0.0.1:8000/api';
+
+  // ── Mode switching ─────────────────────────────
+  function setMode(mode) {
+    currentMode = mode;
+    const isBusiness = mode === 'business';
+
+    document.getElementById('btn-business').classList.toggle('active',  isBusiness);
+    document.getElementById('btn-analyst').classList.toggle('active',  !isBusiness);
+    document.getElementById('examples-business').style.display = isBusiness ? 'flex' : 'none';
+    document.getElementById('examples-analyst').style.display  = isBusiness ? 'none' : 'flex';
+
+    const input = document.getElementById('user-input');
+    const label = document.getElementById('input-label');
+    const hint  = document.getElementById('mode-hint');
+
+    if (isBusiness) {
+      input.classList.remove('sql-mode');
+      input.placeholder = 'e.g. Which product category had the highest revenue last quarter?';
+      label.textContent = 'Ask your question in plain English';
+      hint.textContent  = 'Ask in plain English — get instant answers';
+    } else {
+      input.classList.add('sql-mode');
+      input.placeholder = 'e.g. SELECT category_name, SUM(revenue) FROM products GROUP BY category_name';
+      label.textContent = 'Write your SQL query';
+      hint.textContent  = 'Your SQL goes through RAG — gets corrected and enriched automatically';
+    }
+
+    clearResults();
+  }
+
+  // ── Fill example ───────────────────────────────
+  function fillExample(el) {
+    document.getElementById('user-input').value = el.textContent.trim();
+  }
+
+  // ── Clear results ──────────────────────────────
+  function clearResults() {
+    document.getElementById('result-card').classList.remove('show');
+    document.getElementById('error-card').classList.remove('show');
+    document.getElementById('clarify-card').classList.remove('show');
+    document.getElementById('loading').classList.remove('show');
+  }
+
+  // ── Submit query ───────────────────────────────
+  async function submitQuery() {
+    const input   = document.getElementById('user-input').value.trim();
+    const dataset = document.getElementById('dataset-select').value;
+
+    if (!input) {
+      document.getElementById('user-input').focus();
+      return;
+    }
+
+    clearResults();
+    document.getElementById('loading').classList.add('show');
+    document.getElementById('ask-btn').disabled = true;
+
+    const body = {
+      input:      input,
+      input_type: currentMode === 'analyst' ? 'sql' : 'english',
+      dataset:    dataset,
+      top_k:      6,
+      user_mode:  currentMode,
+    };
+
+    try {
+      const resp = await fetch(`${API}/query`, {
+        method:  'POST',
+        headers: {'Content-Type': 'application/json'},
+        body:    JSON.stringify(body),
+      });
+
+      const data = await resp.json();
+      document.getElementById('loading').classList.remove('show');
+
+      if (!resp.ok) {
+        showError(data.detail || 'Something went wrong. Please try again.');
+        return;
+      }
+
+      if (data.needs_clarify) {
+        showClarify(data.summary);
+        return;
+      }
+
+      showResult(data);
+
+    } catch (err) {
+      document.getElementById('loading').classList.remove('show');
+      showError('Could not connect to the server. Make sure the API is running on port 8000.');
+    } finally {
+      document.getElementById('ask-btn').disabled = false;
+    }
+  }
+
+  // ── Show error ─────────────────────────────────
+  function showError(msg) {
+    const el = document.getElementById('error-card');
+    el.textContent = '⚠ ' + msg;
+    el.classList.add('show');
+  }
+
+  // ── Show clarify ───────────────────────────────
+  function showClarify(msg) {
+    const el = document.getElementById('clarify-card');
+    el.innerHTML = '💡 <strong>Need more detail:</strong> ' + msg;
+    el.classList.add('show');
+  }
+
+  // ── Show result ────────────────────────────────
+  function showResult(data) {
+    const card = document.getElementById('result-card');
+    card.classList.add('show');
+
+    // Title
+    document.getElementById('result-title').textContent =
+      `${data.row_count} result${data.row_count !== 1 ? 's' : ''} found`;
+
+    // Mock / live badge
+    document.getElementById('mock-badge').style.display = data.mock ? 'inline' : 'none';
+    document.getElementById('live-badge').style.display = data.mock ? 'none'   : 'inline';
+
+    // Summary
+    document.getElementById('summary-box').innerHTML =
+      data.summary || 'Query executed successfully.';
+
+    // Chart
+    renderChart(data.chart_data);
+
+    // Table
+    renderTable(data.rows, data.columns);
+
+    // Analyst section
+    const isAnalyst = data.user_mode === 'analyst';
+    document.getElementById('analyst-section').style.display = isAnalyst ? 'block' : 'none';
+
+    if (isAnalyst) {
+      // Intent (only for SQL input)
+      const intentBlock = document.getElementById('intent-block');
+      if (data.extracted_intent) {
+        intentBlock.style.display = 'block';
+        document.getElementById('intent-box').textContent = data.extracted_intent;
+      } else {
+        intentBlock.style.display = 'none';
+      }
+
+      // SQL
+      const sqlWrap = document.getElementById('sql-block-wrap');
+      if (data.generated_sql) {
+        sqlWrap.style.display = 'block';
+        document.getElementById('sql-block').textContent = data.generated_sql;
+      } else {
+        sqlWrap.style.display = 'none';
+      }
+
+      // Tables
+      const tablesBlock = document.getElementById('tables-block');
+      if (data.tables_used && data.tables_used.length) {
+        tablesBlock.style.display = 'block';
+        document.getElementById('tables-chips').innerHTML =
+          data.tables_used.map(t => `<span class="table-chip">${t}</span>`).join('');
+      } else {
+        tablesBlock.style.display = 'none';
+      }
+
+      // Confidence
+      const confBlock = document.getElementById('confidence-block');
+      if (data.confidence !== null && data.confidence !== undefined) {
+        confBlock.style.display = 'block';
+        const pct = Math.round(data.confidence * 100);
+        document.getElementById('confidence-fill').style.width = pct + '%';
+        document.getElementById('confidence-val').textContent  = pct + '%';
+      } else {
+        confBlock.style.display = 'none';
+      }
+
+      // Dependencies
+      const depsBlock = document.getElementById('deps-block');
+      const deps      = data.dependencies || {};
+      const depItems  = Object.entries(deps)
+        .filter(([k, v]) => v && v.length)
+        .flatMap(([k, v]) => v.map(item => `<div class="dep-item"><strong>${k}:</strong> ${item}</div>`));
+
+      if (depItems.length) {
+        depsBlock.style.display = 'block';
+        document.getElementById('deps-list').innerHTML = depItems.join('');
+      } else {
+        depsBlock.style.display = 'none';
+      }
+    }
+  }
+
+  // ── Render chart ───────────────────────────────
+  function renderChart(chartData) {
+    const wrap = document.getElementById('chart-wrap');
+    if (!chartData || chartData.type === 'none' || !chartData.labels.length) {
+      wrap.style.display = 'none';
+      return;
+    }
+
+    wrap.style.display = 'block';
+    if (currentChart) currentChart.destroy();
+
+    const ctx = document.getElementById('result-chart').getContext('2d');
+    currentChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels:   chartData.labels,
+        datasets: [{
+          label:           chartData.y_label || 'Value',
+          data:            chartData.values,
+          backgroundColor: 'rgba(74, 108, 247, 0.7)',
+          borderColor:     'rgba(74, 108, 247, 1)',
+          borderWidth:     1,
+          borderRadius:    4,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const v = ctx.parsed.y;
+                return typeof v === 'number' && v > 1000
+                  ? v.toLocaleString('en-US', {maximumFractionDigits: 2})
+                  : v;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 12 } } },
+          y: {
+            grid: { color: '#f0f0f0' },
+            ticks: {
+              font: { size: 12 },
+              callback: v => v > 1000 ? (v/1000).toFixed(0)+'k' : v,
+            }
+          },
+        },
+      },
+    });
+  }
+
+  // ── Render table ───────────────────────────────
+  function renderTable(rows, columns) {
+    const wrap = document.getElementById('table-wrap');
+    if (!rows || !rows.length) {
+      wrap.innerHTML = '<p style="padding:20px;color:#999;font-size:13px">No data returned.</p>';
+      return;
+    }
+
+    const isNum = v => typeof v === 'number';
+
+    const header = columns.map(c =>
+      `<th>${c.replace(/_/g,' ')}</th>`
+    ).join('');
+
+    const body = rows.map(row =>
+      '<tr>' + columns.map(c => {
+        const v = row[c];
+        if (isNum(v)) {
+          const fmt = v > 1000
+            ? v.toLocaleString('en-US', {maximumFractionDigits: 2})
+            : v.toFixed ? v.toFixed(2) : v;
+          return `<td class="num">${fmt}</td>`;
+        }
+        return `<td>${v ?? '—'}</td>`;
+      }).join('') + '</tr>'
+    ).join('');
+
+    wrap.innerHTML = `
+      <table>
+        <thead><tr>${header}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>`;
+  }
+
+  // ── Enter key to submit ────────────────────────
+  document.getElementById('user-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitQuery();
+    }
+  });
+</script>
+</body>
+</html>
